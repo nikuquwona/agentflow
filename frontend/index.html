@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Agentflow Studio</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app" data-view="canvas">
+      <header class="topbar">
+        <div class="brand">
+          <span class="logo-mark"></span>
+          <div>
+            <div class="brand-name">Agentflow</div>
+            <div class="brand-sub">Agent orchestration studio</div>
+          </div>
+        </div>
+        <div class="project-meta">
+          <input id="projectName" class="project-name" value="Agentflow Starter" />
+          <span id="projectStatus" class="status-pill">Active</span>
+          <span id="backendStatus" class="status-dot">Offline API</span>
+        </div>
+        <div class="top-actions">
+          <button id="connectBtn" class="btn ghost">Connect API</button>
+          <button id="publishBtn" class="btn">Publish API</button>
+          <button id="exportBtn" class="btn ghost">Export</button>
+        </div>
+      </header>
+
+      <nav class="mobile-tabs">
+        <button class="tab" data-view="builder">Builder</button>
+        <button class="tab active" data-view="canvas">Canvas</button>
+        <button class="tab" data-view="chat">Chat</button>
+      </nav>
+
+      <aside class="panel panel-left">
+        <div class="panel-header">
+          <h2>Blocks</h2>
+          <p>Drag modules to design multi-agent workflows.</p>
+        </div>
+        <div class="palette" id="palette">
+          <div class="palette-item" draggable="true" data-type="router">
+            <span class="palette-icon">R</span>
+            <div>
+              <div class="palette-title">Router</div>
+              <div class="palette-desc">Intent triage and routing</div>
+            </div>
+          </div>
+          <div class="palette-item" draggable="true" data-type="llm">
+            <span class="palette-icon">*</span>
+            <div>
+              <div class="palette-title">LLM Agent</div>
+              <div class="palette-desc">Reason + respond core</div>
+            </div>
+          </div>
+          <div class="palette-item" draggable="true" data-type="tool">
+            <span class="palette-icon">T</span>
+            <div>
+              <div class="palette-title">Tool Hub</div>
+              <div class="palette-desc">External APIs & automations</div>
+            </div>
+          </div>
+          <div class="palette-item" draggable="true" data-type="memory">
+            <span class="palette-icon">M</span>
+            <div>
+              <div class="palette-title">Memory</div>
+              <div class="palette-desc">Long/short-term context</div>
+            </div>
+          </div>
+          <div class="palette-item" draggable="true" data-type="evaluator">
+            <span class="palette-icon">E</span>
+            <div>
+              <div class="palette-title">Evaluator</div>
+              <div class="palette-desc">Safety + quality checks</div>
+            </div>
+          </div>
+          <div class="palette-item" draggable="true" data-type="webhook">
+            <span class="palette-icon">W</span>
+            <div>
+              <div class="palette-title">Webhook</div>
+              <div class="palette-desc">Expose triggers to clients</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel-card">
+          <h3>Project stack</h3>
+          <ul>
+            <li>Workflow orchestration</li>
+            <li>Tools + connectors</li>
+            <li>Memory pipelines</li>
+            <li>Evaluation gates</li>
+            <li>API publishing</li>
+          </ul>
+        </div>
+
+        <div class="panel-card">
+          <h3>Quick stats</h3>
+          <div class="stats">
+            <div>
+              <span id="nodeCount" class="stat">0</span>
+              <span class="stat-label">Nodes</span>
+            </div>
+            <div>
+              <span id="edgeCount" class="stat">0</span>
+              <span class="stat-label">Edges</span>
+            </div>
+            <div>
+              <span id="runCount" class="stat">0</span>
+              <span class="stat-label">Runs</span>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <main class="canvas-wrap">
+        <div class="canvas-toolbar">
+          <div class="toolbar-group">
+            <button id="linkBtn" class="btn ghost">Link mode</button>
+            <button id="layoutBtn" class="btn ghost">Auto layout</button>
+          </div>
+          <div class="toolbar-group">
+            <button id="runBtn" class="btn">Run workflow</button>
+          </div>
+        </div>
+        <div id="canvas" class="canvas" aria-label="workflow canvas">
+          <svg id="edges" class="edges" aria-hidden="true"></svg>
+          <div class="empty-state" id="emptyState">
+            <h3>Drop blocks here</h3>
+            <p>Build a visual orchestration flow with drag & drop.</p>
+          </div>
+        </div>
+      </main>
+
+      <aside class="panel panel-right">
+        <section class="inspector">
+          <div class="panel-header">
+            <h2>Node Config</h2>
+            <p>Fine tune each agent node.</p>
+          </div>
+          <div id="inspectorEmpty" class="inspector-empty">Select a node to edit settings.</div>
+          <form id="inspectorForm" class="inspector-form">
+            <label>
+              Node name
+              <input name="name" type="text" placeholder="Agent node" />
+            </label>
+            <label>
+              Type
+              <select name="type">
+                <option value="router">Router</option>
+                <option value="llm">LLM Agent</option>
+                <option value="tool">Tool Hub</option>
+                <option value="memory">Memory</option>
+                <option value="evaluator">Evaluator</option>
+                <option value="webhook">Webhook</option>
+              </select>
+            </label>
+            <label>
+              Model / Endpoint
+              <input name="model" type="text" placeholder="gpt-4.1 / https://api" />
+            </label>
+            <label>
+              Temperature
+              <input name="temperature" type="range" min="0" max="1" step="0.05" />
+            </label>
+            <label>
+              Memory
+              <select name="memory">
+                <option value="short">Short-term</option>
+                <option value="long">Long-term</option>
+                <option value="vector">Vector store</option>
+              </select>
+            </label>
+            <label>
+              Tools (comma separated)
+              <input name="tools" type="text" placeholder="search,crm,calendar" />
+            </label>
+            <label>
+              Prompt
+              <textarea name="prompt" rows="4" placeholder="System prompt for this node"></textarea>
+            </label>
+          </form>
+          <div class="api-card">
+            <div class="api-header">
+              <h3>API Quickstart</h3>
+              <button id="copyCurl" class="btn ghost">Copy curl</button>
+            </div>
+            <div class="api-row">
+              <span>Endpoint</span>
+              <code id="apiEndpoint">/api/public/not-published</code>
+            </div>
+            <div class="api-row">
+              <span>API Key</span>
+              <code id="apiKey">---</code>
+            </div>
+          </div>
+        </section>
+
+        <section class="chat">
+          <div class="panel-header">
+            <h2>Chat Box</h2>
+            <p>Test your agents in a live conversation.</p>
+          </div>
+          <div id="chatFeed" class="chat-feed"></div>
+          <form id="chatForm" class="chat-form">
+            <input id="chatInput" type="text" placeholder="Ask the workflow anything" />
+            <button class="btn" type="submit">Send</button>
+          </form>
+        </section>
+      </aside>
+    </div>
+
+    <script src="app.js"></script>
+  </body>
+</html>
