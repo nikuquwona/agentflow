@@ -163,11 +163,20 @@ function setupTopbar() {
   dom.publishBtn.addEventListener('click', async () => {
     if (!state.project) return;
     if (state.backend) {
-      const response = await fetch(`${API_BASE}/projects/${state.project.id}/publish`, {
-        method: 'POST'
-      });
-      const data = await response.json();
-      state.project.api = data;
+      try {
+        const response = await fetch(`${API_BASE}/projects/${state.project.id}/publish`, {
+          method: 'POST'
+        });
+        if (!response.ok) {
+          console.error('Failed to publish project:', response.status);
+          return;
+        }
+        const data = await response.json();
+        state.project.api = data;
+      } catch (error) {
+        console.error('Failed to publish project:', error);
+        return;
+      }
     } else {
       state.project.api = generateLocalApi(state.project.id);
     }
@@ -217,7 +226,18 @@ function setupToolbar() {
   dom.runBtn.addEventListener('click', async () => {
     if (!state.project) return;
     if (state.backend) {
-      await fetch(`${API_BASE}/projects/${state.project.id}/run`, { method: 'POST' });
+      try {
+        const response = await fetch(`${API_BASE}/projects/${state.project.id}/run`, { method: 'POST' });
+        if (!response.ok) {
+          console.error('Failed to run workflow:', response.status);
+          pushChat('agent', 'Failed to queue workflow run. Please try again.');
+          return;
+        }
+      } catch (error) {
+        console.error('Failed to run workflow:', error);
+        pushChat('agent', 'Failed to queue workflow run. Please try again.');
+        return;
+      }
     }
     state.runs += 1;
     dom.runCount.textContent = `${state.runs}`;
@@ -241,22 +261,49 @@ async function checkBackend() {
 
 async function loadProject() {
   if (state.backend) {
-    const response = await fetch(`${API_BASE}/projects`);
-    const data = await response.json();
-    if (data.items.length) {
-      const projectResponse = await fetch(`${API_BASE}/projects/${data.items[0].id}`);
-      state.project = await projectResponse.json();
-    } else {
-      const create = await fetch(`${API_BASE}/projects`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: 'Agentflow Starter' })
-      });
-      state.project = await create.json();
+    try {
+      const response = await fetch(`${API_BASE}/projects`);
+      if (!response.ok) {
+        throw new Error(`Failed to fetch projects: ${response.status}`);
+      }
+      const data = await response.json();
+      if (data.items && data.items.length) {
+        const projectResponse = await fetch(`${API_BASE}/projects/${data.items[0].id}`);
+        if (!projectResponse.ok) {
+          throw new Error(`Failed to fetch project: ${projectResponse.status}`);
+        }
+        state.project = await projectResponse.json();
+      } else {
+        const create = await fetch(`${API_BASE}/projects`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: 'Agentflow Starter' })
+        });
+        if (!create.ok) {
+          throw new Error(`Failed to create project: ${create.status}`);
+        }
+        state.project = await create.json();
+      }
+    } catch (error) {
+      console.error('Failed to load project from backend:', error);
+      state.backend = false;
+      dom.backendStatus.textContent = 'Offline API';
+      dom.backendStatus.style.background = 'rgba(255, 107, 74, 0.14)';
+      dom.backendStatus.style.color = '#ff6b4a';
+      state.project = createLocalProject();
     }
   } else {
     const cached = localStorage.getItem('agentflow.project');
-    state.project = cached ? JSON.parse(cached) : createLocalProject();
+    if (cached) {
+      try {
+        state.project = JSON.parse(cached);
+      } catch (error) {
+        console.warn('Failed to parse cached project, creating new one:', error);
+        state.project = createLocalProject();
+      }
+    } else {
+      state.project = createLocalProject();
+    }
   }
 
   state.runs = 0;
@@ -265,15 +312,22 @@ async function loadProject() {
   render();
 }
 
-function saveProject() {
+async function saveProject() {
   if (!state.project) return;
   state.project.updatedAt = new Date().toISOString();
   if (state.backend) {
-    fetch(`${API_BASE}/projects/${state.project.id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(state.project)
-    });
+    try {
+      const response = await fetch(`${API_BASE}/projects/${state.project.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(state.project)
+      });
+      if (!response.ok) {
+        console.error('Failed to save project to server:', response.status);
+      }
+    } catch (error) {
+      console.error('Failed to save project:', error);
+    }
   } else {
     localStorage.setItem('agentflow.project', JSON.stringify(state.project));
   }
@@ -308,14 +362,14 @@ function renderNodes() {
     nodeEl.style.top = `${node.position.y}px`;
     nodeEl.innerHTML = `
       <div class="node-header">
-        <span class="node-type">${node.type}</span>
-        <span class="node-tag">${node.config?.memory || 'short'}</span>
+        <span class="node-type">${escapeHtml(node.type)}</span>
+        <span class="node-tag">${escapeHtml(node.config?.memory || 'short')}</span>
       </div>
-      <div class="node-title">${node.name}</div>
-      <div class="node-desc">${node.description || ''}</div>
+      <div class="node-title">${escapeHtml(node.name)}</div>
+      <div class="node-desc">${escapeHtml(node.description || '')}</div>
       <div class="node-meta">
-        <span class="node-tag">${node.config?.model || 'model'}</span>
-        <span class="node-tag">temp ${node.config?.temperature ?? 0.4}</span>
+        <span class="node-tag">${escapeHtml(node.config?.model || 'model')}</span>
+        <span class="node-tag">temp ${escapeHtml(String(node.config?.temperature ?? 0.4))}</span>
       </div>
     `;
     dom.canvas.appendChild(nodeEl);
@@ -361,8 +415,8 @@ function startNodeDrag(event, nodeEl) {
 
   function onMove(moveEvent) {
     moved = true;
-    node.position.x = clamp(moveEvent.clientX - rect.left - offsetX, 0, rect.width - 220);
-    node.position.y = clamp(moveEvent.clientY - rect.top - offsetY, 0, rect.height - 120);
+    node.position.x = clamp(moveEvent.clientX - rect.left - offsetX, 0, Math.max(0, rect.width - 220));
+    node.position.y = clamp(moveEvent.clientY - rect.top - offsetY, 0, Math.max(0, rect.height - 120));
     nodeEl.style.left = `${node.position.x}px`;
     nodeEl.style.top = `${node.position.y}px`;
     renderEdges();
@@ -489,13 +543,23 @@ function clamp(value, min, max) {
 function clampPosition(position) {
   const rect = dom.canvas.getBoundingClientRect();
   return {
-    x: clamp(position.x, 20, rect.width - 240),
-    y: clamp(position.y, 20, rect.height - 140)
+    x: clamp(position.x, 20, Math.max(20, rect.width - 240)),
+    y: clamp(position.y, 20, Math.max(20, rect.height - 140))
   };
 }
 
 function capitalize(value) {
   return value.charAt(0).toUpperCase() + value.slice(1);
+}
+
+function escapeHtml(str) {
+  if (!str) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
 }
 
 function getNodeDescription(type) {

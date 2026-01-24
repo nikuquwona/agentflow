@@ -36,8 +36,8 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 404, { error: 'Published endpoint not found' });
     }
     const authHeader = req.headers.authorization || '';
-    const token = authHeader.replace(/^Bearer\\s+/i, '');
-    if (project.api.apiKey && token !== project.api.apiKey) {
+    const token = authHeader.replace(/^Bearer\s+/i, '');
+    if (!project.api.apiKey || token !== project.api.apiKey) {
       return sendJson(res, 401, { error: 'Invalid API key' });
     }
     const body = await readJson(req, res);
@@ -155,7 +155,8 @@ async function readJson(req, res) {
     return {};
   }
   try {
-    return JSON.parse(Buffer.concat(chunks).toString('utf-8'));
+    const parsed = JSON.parse(Buffer.concat(chunks).toString('utf-8'));
+    return parsed !== null ? parsed : {};
   } catch (error) {
     sendJson(res, 400, { error: 'Invalid JSON body' });
     return null;
